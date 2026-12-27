@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Physics P'Arm — A-Level Pretest ชุดที่ 1 | ห้องเรียนฟิสิกส์ออนไลน์</title>
+  <meta name="description" content="เว็บไซต์เรียนฟิสิกส์ออนไลน์ A-Level Pretest ชุดที่ 1 โดย Physics P'Arm พร้อมข้อสอบ 30 ข้อ วิดีโอเฉลย ภาพวิธีทำละเอียด และระบบจำลองสอบจับเวลา" />
+
+  <!-- Thai & Math Typography -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@300;400;500;600;700&family=JetBrains+Mono:wght@500;600&family=Prompt:wght@500;600;700&display=swap" rel="stylesheet" />
+
+  <!-- KaTeX for crisp Physics formulas -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" crossorigin="anonymous" />
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js" crossorigin="anonymous"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js" crossorigin="anonymous"></script>
+
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- Top Navigation Bar -->
+  <header class="topbar" id="topbar">
+    <div class="topbar-inner">
+      <button class="brand" id="brandHomeBtn" aria-label="กลับหน้าหลัก Physics P'Arm">
+        <span class="brand-seal" aria-hidden="true">
+          <svg viewBox="0 0 48 48" width="38" height="38">
+            <circle cx="24" cy="24" r="21" fill="none" stroke="currentColor" stroke-width="2.2" stroke-dasharray="96 14 22 14" stroke-linecap="round"/>
+            <text x="24" y="22" text-anchor="middle" font-size="8.2" font-weight="700" fill="var(--amber-dark)" font-family="Prompt, sans-serif">Physics</text>
+            <text x="24" y="32" text-anchor="middle" font-size="8.5" font-weight="700" fill="var(--teal)" font-family="Prompt, sans-serif">P'Arm</text>
+          </svg>
+        </span>
+        <span class="brand-text">
+          <strong>Physics P'Arm</strong>
+          <small>A-Level Pretest ชุดที่ 1</small>
+        </span>
+      </button>
+
+      <nav class="nav-tabs" aria-label="เมนูหลัก">
+        <button class="nav-tab active" data-view="dashboard">
+          <span class="nav-icon" aria-hidden="true">🏠</span>
+          <span>ภาพรวมคอร์ส</span>
+        </button>
+        <button class="nav-tab" data-view="lesson">
+          <span class="nav-icon" aria-hidden="true">🎬</span>
+          <span>ห้องเรียนทีละข้อ</span>
+        </button>
+        <button class="nav-tab" data-view="exam">
+          <span class="nav-icon" aria-hidden="true">⏱️</span>
+          <span>จำลองสอบ 90 นาที</span>
+        </button>
+        <button class="nav-tab" data-view="pdf">
+          <span class="nav-icon" aria-hidden="true">📄</span>
+          <span>เอกสารข้อสอบ</span>
+        </button>
+      </nav>
+
+      <div class="topbar-actions">
+        <button class="btn-ghost btn-sm" id="openConstantsBtn" title="เปิดตารางค่าคงตัวและตรีโกณมิติ">
+          <span aria-hidden="true">📐</span>
+          <span class="hide-sm">ค่าคงตัว & สูตร</span>
+        </button>
+        <button class="student-pill" id="studentProfileBtn" title="ตั้งชื่อนักเรียนและจัดการข้อมูลการเรียน">
+          <span class="student-avatar" id="studentAvatar">น</span>
+          <span class="student-name hide-md" id="studentNameLabel">นักเรียน</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Mobile Bottom Navigation -->
+  <nav class="mobile-nav" aria-label="เมนูมือถือ">
+    <button class="mobile-nav-btn active" data-view="dashboard">
+      <span>🏠</span><small>ภาพรวม</small>
+    </button>
+    <button class="mobile-nav-btn" data-view="lesson">
+      <span>🎬</span><small>เรียนทีละข้อ</small>
+    </button>
+    <button class="mobile-nav-btn" data-view="exam">
+      <span>⏱️</span><small>จำลองสอบ</small>
+    </button>
+    <button class="mobile-nav-btn" data-view="pdf">
+      <span>📄</span><small>ข้อสอบ PDF</small>
+    </button>
+  </nav>
+
+  <!-- Main App Stage -->
+  <main class="app-main" id="appMain">
+    <!-- Rendered dynamically by app.js -->
+  </main>
+
+  <!-- Footer -->
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <div class="footer-brand">
+        <strong>Physics P'Arm — ฟิสิกส์ออนไลน์ by ครูพี่อาร์ม</strong>
+        <p>คอร์สตะลุยโจทย์ A-Level ฟิสิกส์ (Pretest ชุดที่ 1 • 30 ข้อ • 100 คะแนน) เชื่อมต่อวิดีโอเฉลยและภาพวิธีทำจาก Google Drive</p>
+      </div>
+      <div class="footer-links">
+        <span class="social-chip">Facebook: ฟิสิกส์ออนไลน์ by ครูพี่อาร์ม</span>
+        <span class="social-chip">IG: physics.p.arm</span>
+        <span class="social-chip">Line ID: ifc99-6</span>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Modal: Physics Constants & Trig Table (From PDF Page 1) -->
+  <div class="modal-backdrop" id="constantsModal" hidden>
+    <div class="modal-dialog modal-lg" role="dialog" aria-modal="true" aria-labelledby="constantsTitle">
+      <div class="modal-header">
+        <div>
+          <h2 id="constantsTitle">ตารางค่าคงตัวและค่าตรีโกณมิติ (ชุดที่ 1)</h2>
+          <p class="modal-subtitle">กำหนดให้ใช้ค่าต่อไปนี้ ในกรณีที่ต้องแทนค่าตัวเลข (อ้างอิงหน้าปกข้อสอบ)</p>
+        </div>
+        <button class="modal-close" data-close-modal="constantsModal" aria-label="ปิดหน้าต่าง">&times;</button>
+      </div>
+      <div class="modal-body" id="constantsModalBody"></div>
+    </div>
+  </div>
+
+  <!-- Modal: Solution Image Lightbox (Zoom & Pan) -->
+  <div class="modal-backdrop" id="lightboxModal" hidden>
+    <div class="lightbox-shell" role="dialog" aria-modal="true" aria-label="ขยายภาพวิธีทำ">
+      <div class="lightbox-toolbar">
+        <span id="lightboxTitle" class="lightbox-title">วิธีทำ</span>
+        <div class="lightbox-controls">
+          <button class="btn-light btn-sm" id="zoomOutBtn" title="ย่อ">− ย่อ</button>
+          <span id="zoomLevelLabel" class="zoom-label">100%</span>
+          <button class="btn-light btn-sm" id="zoomInBtn" title="ขยาย">+ ขยาย</button>
+          <button class="btn-light btn-sm" id="zoomResetBtn" title="ขนาดปกติ">รีเซ็ต</button>
+          <a class="btn-light btn-sm" id="lightboxDriveLink" href="#" target="_blank" rel="noopener">เปิดใน Drive ↗</a>
+          <button class="modal-close lightbox-close" data-close-modal="lightboxModal" aria-label="ปิด">&times;</button>
+        </div>
+      </div>
+      <div class="lightbox-viewport" id="lightboxViewport">
+        <img id="lightboxImg" src="" alt="ภาพวิธีทำขยายใหญ่" />
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Student Profile & Progress Management -->
+  <div class="modal-backdrop" id="profileModal" hidden>
+    <div class="modal-dialog modal-sm" role="dialog" aria-modal="true" aria-labelledby="profileTitle">
+      <div class="modal-header">
+        <div>
+          <h2 id="profileTitle">ข้อมูลนักเรียนและความก้าวหน้า</h2>
+          <p class="modal-subtitle">บันทึกอัตโนมัติในเบราว์เซอร์เครื่องนี้</p>
+        </div>
+        <button class="modal-close" data-close-modal="profileModal" aria-label="ปิด">&times;</button>
+      </div>
+      <div class="modal-body">
+        <label class="field-label" for="studentNameInput">ชื่อเล่น / ชื่อนักเรียน</label>
+        <div class="input-row">
+          <input type="text" id="studentNameInput" class="text-input" placeholder="เช่น น้องมิน, ปอนด์ ม.6..." maxlength="40" />
+          <button class="btn-primary" id="saveStudentNameBtn">บันทึก</button>
+        </div>
+
+        <div class="profile-summary" id="profileSummary"></div>
+
+        <div class="profile-actions">
+          <button class="btn-secondary btn-sm" id="exportProgressBtn">💾 สำรองข้อมูลการเรียน (.json)</button>
+          <label class="btn-secondary btn-sm file-btn">
+            📂 นำเข้าข้อมูลเดิม
+            <input type="file" id="importProgressInput" accept=".json" hidden />
+          </label>
+          <button class="btn-danger-outline btn-sm" id="resetProgressBtn">🗑️ ล้างประวัติการเรียนทั้งหมด</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div class="toast-container" id="toastContainer" aria-live="polite"></div>
+
+  <!-- Course Data & App Logic (Works both over HTTP and directly via file://) -->
+  <script src="data/diagrams.js"></script>
+  <script src="data/pretest1.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
