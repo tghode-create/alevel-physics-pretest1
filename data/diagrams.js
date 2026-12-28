@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Physics P'Arm — Clean Technical SVG Diagrams for Pretest 1
+   Clean Technical SVG Diagrams for A-Level Physics Pretest 1
    Faithfully recreated for all 19 figure-based problems in A-Level Pretest 1
    ========================================================================== */
 
