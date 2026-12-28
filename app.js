@@ -552,7 +552,7 @@
         feedbackHtml = `
           <div class="feedback-banner correct">
             <span>🎉</span>
-            <div><strong>ยอดเยี่ยม! ตอบถูกต้อง</strong> — คำตอบคือ <strong>${q.type === "mcq" ? `ข้อ ${q.correctAnswer}` : `${q.correctAnswer} ${q.unit || ""}`}</strong> สามารถดูวิดีโอเฉลยด้านล่างเพื่อเก็บเทคนิคเพิ่มเติมจากครูพี่อาร์มได้เลย</div>
+            <div><strong>ยอดเยี่ยม! ตอบถูกต้อง</strong> — คำตอบคือ <strong>${q.type === "mcq" ? `ข้อ ${q.correctAnswer}` : `${q.correctAnswer} ${q.unit || ""}`}</strong> สามารถดูวิดีโอเฉลยด้านล่างเพื่อเก็บเทคนิคเพิ่มเติมได้เลย</div>
           </div>
         `;
       } else {
