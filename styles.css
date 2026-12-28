@@ -1791,6 +1791,276 @@ a {
 }
 
 /* ==========================================================================
+   Student Login Gate & Teacher Dashboard
+   ========================================================================== */
+.login-gate-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  background: radial-gradient(circle at 20% 20%, rgba(27, 94, 91, 0.2), transparent 55%),
+    radial-gradient(circle at 80% 80%, rgba(200, 138, 46, 0.18), transparent 55%),
+    rgba(248, 244, 236, 0.96);
+  backdrop-filter: blur(8px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  overflow-y: auto;
+}
+
+.login-gate-backdrop[hidden] {
+  display: none !important;
+}
+
+.login-gate-card {
+  width: 100%;
+  max-width: 470px;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-lg);
+  padding: 30px 28px 22px;
+}
+
+.login-gate-header {
+  text-align: center;
+  margin-bottom: 22px;
+}
+
+.login-gate-seal {
+  display: inline-flex;
+  margin-bottom: 10px;
+}
+
+.login-gate-header h1 {
+  font-size: 1.42rem;
+  color: var(--teal);
+  margin: 10px 0 6px;
+}
+
+.login-gate-header p {
+  margin: 0;
+  font-size: 0.9rem;
+  color: var(--ink-secondary);
+}
+
+.login-gate-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.form-group {
+  display: flex;
+  flex-direction: column;
+}
+
+.form-two-col {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.req-star {
+  color: var(--wrong);
+}
+
+.room-prefix-input {
+  display: flex;
+  align-items: stretch;
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  overflow: hidden;
+  background: var(--bg-card);
+}
+
+.room-prefix-input:focus-within {
+  border-color: var(--teal);
+  box-shadow: 0 0 0 3px rgba(27, 94, 91, 0.14);
+}
+
+.room-prefix {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 11px;
+  background: var(--bg-teal-soft);
+  color: var(--teal);
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 0.95rem;
+  border-right: 1px solid var(--border);
+  white-space: nowrap;
+}
+
+.room-prefix-input input {
+  width: 100%;
+  border: none;
+  padding: 10px 10px;
+  outline: none;
+  background: transparent;
+  font-weight: 600;
+}
+
+.form-error-msg {
+  padding: 9px 12px;
+  border-radius: 8px;
+  background: var(--bg-red-soft);
+  border: 1px solid #fecaca;
+  color: var(--wrong);
+  font-size: 0.86rem;
+  font-weight: 500;
+}
+
+.login-gate-footer {
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 1px dashed var(--border);
+  display: flex;
+  justify-content: center;
+}
+
+/* Teacher Dashboard */
+.teacher-hero {
+  background: linear-gradient(130deg, #1b242c 0%, #1b5e5b 100%);
+  color: #ffffff;
+  border-radius: var(--radius-lg);
+  padding: 26px 28px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin-bottom: 20px;
+  box-shadow: var(--shadow-md);
+}
+
+.teacher-hero h1 {
+  color: #ffffff;
+  font-size: 1.5rem;
+  margin-bottom: 4px;
+}
+
+.teacher-hero p {
+  margin: 0;
+  color: rgba(255, 255, 255, 0.84);
+  font-size: 0.92rem;
+}
+
+.teacher-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 14px;
+  margin-bottom: 20px;
+}
+
+.teacher-kpi-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 18px;
+  box-shadow: var(--shadow-sm);
+}
+
+.teacher-kpi-card span {
+  display: block;
+  font-size: 0.84rem;
+  color: var(--ink-muted);
+  margin-bottom: 4px;
+}
+
+.teacher-kpi-card strong {
+  font-family: var(--font-display);
+  font-size: 1.65rem;
+  color: var(--teal);
+}
+
+.teacher-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.teacher-filters {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.select-input {
+  padding: 8px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-card);
+  color: var(--ink-primary);
+  font-size: 0.9rem;
+  font-weight: 500;
+}
+
+.sync-setup-card {
+  margin-top: 20px;
+  padding: 20px 22px;
+  background: linear-gradient(180deg, var(--bg-paper) 0%, #ffffff 100%);
+}
+
+.sync-setup-card h3 {
+  font-size: 1.05rem;
+  color: var(--teal);
+  margin-bottom: 6px;
+}
+
+.sync-url-row {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin: 12px 0;
+}
+
+.sync-url-row input {
+  flex: 1;
+  min-width: 260px;
+}
+
+.code-details summary {
+  cursor: pointer;
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: var(--teal);
+  margin-top: 8px;
+}
+
+.code-details pre {
+  margin: 10px 0 0;
+  padding: 12px;
+  background: #1b242c;
+  color: #e2e8f0;
+  border-radius: 10px;
+  overflow-x: auto;
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  line-height: 1.5;
+  max-height: 260px;
+}
+
+@media (max-width: 900px) {
+  .teacher-kpi-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (max-width: 520px) {
+  .form-two-col {
+    grid-template-columns: 1fr;
+  }
+  .teacher-kpi-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ==========================================================================
    Toast & Footer
    ========================================================================== */
 .toast-container {
