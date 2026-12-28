@@ -1,6 +1,5 @@
 /* ==========================================================================
-   Physics P'Arm — Warm Academic Studio Theme
-   Inspired by P'Arm's signature warm cream study-sheet + deep teal + amber gold
+   A-Level Physics Online Classroom — Warm Academic Studio Theme
    ========================================================================== */
 
 :root {
@@ -140,12 +139,14 @@ a {
   font-family: var(--font-display);
   font-size: 1.05rem;
   color: var(--teal);
+  white-space: nowrap;
 }
 
 .brand-text small {
   font-size: 0.78rem;
   color: var(--ink-muted);
   font-weight: 500;
+  white-space: nowrap;
 }
 
 .nav-tabs {
