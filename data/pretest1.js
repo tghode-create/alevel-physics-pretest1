@@ -1,13 +1,13 @@
 /* ==========================================================================
-   Physics P'Arm — A-Level Physics Pretest ชุดที่ 1 (30 ข้อ • 100 คะแนน)
+   A-Level Physics Pretest ชุดที่ 1 (30 ข้อ • 100 คะแนน)
    All videos, written solutions, and exam PDF linked directly from Google Drive
    ========================================================================== */
 
 window.COURSE_DATA = {
   id: "pretest-1",
   title: "A-Level ฟิสิกส์ Pretest ชุดที่ 1",
-  brand: "Physics P'Arm",
-  instructor: "Physics P'Arm",
+  brand: "A-Level ฟิสิกส์",
+  instructor: "ห้องเรียนฟิสิกส์ออนไลน์",
   subtitle: "ตะลุยข้อสอบจำลอง A-Level ฟิสิกส์ ครบทั้ง 30 ข้อ (ปรนัย 25 ข้อ + อัตนัยระบายตัวเลข 5 ข้อ) พร้อมวิดีโอเฉลยและภาพวิธีทำละเอียดทุกข้อ",
   totalPoints: 100,
   durationMinutes: 90,
