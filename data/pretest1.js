@@ -7,7 +7,7 @@ window.COURSE_DATA = {
   id: "pretest-1",
   title: "A-Level ฟิสิกส์ Pretest ชุดที่ 1",
   brand: "Physics P'Arm",
-  instructor: "ครูพี่อาร์ม (ฟิสิกส์ออนไลน์ by ครูพี่อาร์ม)",
+  instructor: "Physics P'Arm",
   subtitle: "ตะลุยข้อสอบจำลอง A-Level ฟิสิกส์ ครบทั้ง 30 ข้อ (ปรนัย 25 ข้อ + อัตนัยระบายตัวเลข 5 ข้อ) พร้อมวิดีโอเฉลยและภาพวิธีทำละเอียดทุกข้อ",
   totalPoints: 100,
   durationMinutes: 90,
