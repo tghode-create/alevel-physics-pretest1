@@ -7,7 +7,47 @@
 
   const COURSE = window.COURSE_DATA;
   const DIAGRAMS = window.DIAGRAMS || {};
+  const APP_CONFIG = window.APP_CONFIG || { syncUrl: "", teacherCodeHash: "a584535d" };
   const STORAGE_KEY = "physics_parm_pretest1_state_v1";
+  const REGISTRY_KEY = "alevel_physics_pretest1_registry_v1";
+  const SYNC_URL_KEY = "alevel_physics_pretest1_sync_url_v1";
+  const TEACHER_SESSION_KEY = "alevel_physics_teacher_unlocked_v1";
+
+  function fnv1aHash(str) {
+    let h = 0x811c9dc5;
+    for (let i = 0; i < str.length; i++) {
+      h ^= str.charCodeAt(i);
+      h = Math.imul(h, 0x01000193);
+    }
+    return (h >>> 0).toString(16).padStart(8, "0");
+  }
+
+  function getSyncUrl() {
+    try {
+      const override = localStorage.getItem(SYNC_URL_KEY);
+      if (override && override.trim()) return override.trim();
+    } catch {
+      // Ignore
+    }
+    return (APP_CONFIG.syncUrl || "").trim();
+  }
+
+  function normalizeRoom(raw) {
+    const cleaned = String(raw || "")
+      .trim()
+      .replace(/^ม\.?\s*6\s*\/?\s*/i, "");
+    return cleaned ? `ม.6/${cleaned}` : "";
+  }
+
+  function extractRoomSuffix(roomStr) {
+    return String(roomStr || "")
+      .trim()
+      .replace(/^ม\.?\s*6\s*\/?\s*/i, "");
+  }
+
+  function makeStudentKey(room, number, name) {
+    return `${normalizeRoom(room)}#${String(number || "").trim()}#${String(name || "").trim().toLowerCase()}`;
+  }
 
   // -------------------- Google Drive Media URL Helpers --------------------
   const driveVideoEmbed = (id) => `https://drive.google.com/file/d/${id}/preview`;
@@ -18,7 +58,12 @@
 
   // -------------------- Persistent State --------------------
   const defaultState = () => ({
-    studentName: "นักเรียน",
+    checkedIn: false,
+    studentName: "",
+    studentRoom: "",     // e.g. "ม.6/1"
+    studentNumber: "",   // e.g. "12"
+    firstLoginAt: "",
+    lastActiveAt: "",
     completed: {},       // { [qNum]: true }
     bookmarks: {},       // { [qNum]: true }
     practiceAnswers: {}, // { [qNum]: { value, checked, isCorrect } }
@@ -31,18 +76,103 @@
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
       if (!raw) return defaultState();
-      return { ...defaultState(), ...JSON.parse(raw) };
+      const parsed = { ...defaultState(), ...JSON.parse(raw) };
+      // If legacy state had default "นักเรียน" without room/number, require check-in
+      if (!parsed.studentRoom || !parsed.studentNumber || !parsed.studentName || parsed.studentName === "นักเรียน") {
+        parsed.checkedIn = false;
+      }
+      return parsed;
     } catch {
       return defaultState();
     }
   }
 
+  function loadLocalRegistry() {
+    try {
+      const raw = localStorage.getItem(REGISTRY_KEY);
+      const parsed = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  }
+
+  function saveLocalRegistry(list) {
+    try {
+      localStorage.setItem(REGISTRY_KEY, JSON.stringify(list));
+    } catch {
+      // Ignore
+    }
+  }
+
   let state = loadState();
-  function saveState() {
+  let syncTimer = null;
+
+  function buildStudentRecord() {
+    const completedCount = Object.values(state.completed).filter(Boolean).length;
+    const practiceCorrect = Object.values(state.practiceAnswers).filter((a) => a && a.isCorrect).length;
+    const bestScore = state.examHistory.length
+      ? Math.max(...state.examHistory.map((h) => h.score))
+      : null;
+    const latestScore = state.examHistory.length ? state.examHistory[0].score : null;
+    const nowIso = new Date().toISOString();
+    return {
+      studentKey: makeStudentKey(state.studentRoom, state.studentNumber, state.studentName),
+      name: state.studentName,
+      room: state.studentRoom,
+      number: Number(state.studentNumber) || 0,
+      completedCount,
+      practiceCorrect,
+      bestScore,
+      latestScore,
+      examCount: state.examHistory.length,
+      firstLoginAt: state.firstLoginAt || nowIso,
+      lastActiveAt: nowIso
+    };
+  }
+
+  function upsertLocalRegistry(record) {
+    const list = loadLocalRegistry();
+    const idx = list.findIndex((item) => item.studentKey === record.studentKey);
+    if (idx >= 0) {
+      list[idx] = { ...list[idx], ...record, firstLoginAt: list[idx].firstLoginAt || record.firstLoginAt };
+    } else {
+      list.push(record);
+    }
+    saveLocalRegistry(list);
+  }
+
+  function pushRecordToCloud(record) {
+    const url = getSyncUrl();
+    if (!url) return;
+    fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "text/plain;charset=utf-8" },
+      body: JSON.stringify(record)
+    }).catch(() => {
+      // Silent retry next interaction; local record always safe
+    });
+  }
+
+  function saveState(options = {}) {
+    if (state.checkedIn) {
+      state.lastActiveAt = new Date().toISOString();
+      if (!state.firstLoginAt) state.firstLoginAt = state.lastActiveAt;
+    }
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
     } catch {
       // Ignore storage quota errors
+    }
+    if (state.checkedIn && state.studentName && state.studentRoom && state.studentNumber) {
+      const rec = buildStudentRecord();
+      upsertLocalRegistry(rec);
+      if (options.immediateSync) {
+        pushRecordToCloud(rec);
+      } else {
+        clearTimeout(syncTimer);
+        syncTimer = setTimeout(() => pushRecordToCloud(buildStudentRecord()), 1200);
+      }
     }
   }
 
@@ -70,7 +200,17 @@
     lastReport: null,
 
     // Lightbox zoom
-    zoomPercent: 100
+    zoomPercent: 100,
+
+    // Teacher Dashboard runtime
+    teacherUnlocked: sessionStorage.getItem(TEACHER_SESSION_KEY) === "1",
+    teacherPasscodeSession: sessionStorage.getItem(TEACHER_SESSION_KEY + "_code") || "",
+    teacherRoomFilter: "all",
+    teacherSearch: "",
+    teacherSort: "room_number", // room_number | recent | score | completed
+    teacherLoading: false,
+    teacherCloudRecords: null,
+    teacherCloudError: ""
   };
 
   // -------------------- Math Rendering Helper --------------------
@@ -225,11 +365,34 @@
   }
 
   function updateStudentBadge() {
-    const name = (state.studentName || "นักเรียน").trim() || "นักเรียน";
     const avatarEl = document.getElementById("studentAvatar");
     const nameEl = document.getElementById("studentNameLabel");
-    if (avatarEl) avatarEl.textContent = name.charAt(0).toUpperCase();
-    if (nameEl) nameEl.textContent = name;
+    if (state.checkedIn && state.studentName) {
+      const shortName = state.studentName.trim();
+      if (avatarEl) avatarEl.textContent = shortName.charAt(0).toUpperCase();
+      if (nameEl) {
+        nameEl.textContent = `${shortName} • ${state.studentRoom} เลขที่ ${state.studentNumber}`;
+      }
+    } else {
+      if (avatarEl) avatarEl.textContent = "น";
+      if (nameEl) nameEl.textContent = "ลงชื่อเข้าเรียน";
+    }
+  }
+
+  function syncLoginGateVisibility() {
+    const gate = document.getElementById("studentLoginGate");
+    if (!gate) return;
+    // Allow teacher mode without student check-in
+    const shouldLock = !state.checkedIn && ui.view !== "teacher";
+    gate.hidden = !shouldLock;
+    if (shouldLock) {
+      const nEl = document.getElementById("checkinName");
+      const rEl = document.getElementById("checkinRoom");
+      const numEl = document.getElementById("checkinNumber");
+      if (nEl && !nEl.value && state.studentName && state.studentName !== "นักเรียน") nEl.value = state.studentName;
+      if (rEl && !rEl.value && state.studentRoom) rEl.value = extractRoomSuffix(state.studentRoom);
+      if (numEl && !numEl.value && state.studentNumber) numEl.value = state.studentNumber;
+    }
   }
 
   // ==========================================================================
@@ -325,7 +488,7 @@
       <section class="hero-banner">
         <div style="position:relative;z-index:1">
           <div class="hero-kicker">✨ ห้องเรียนออนไลน์ • สตรีมตรงจาก Google Drive</div>
-          <h1 class="hero-title">สวัสดี ${escapeHtml(state.studentName)} 👋<br/>${COURSE.title}</h1>
+          <h1 class="hero-title">สวัสดี ${escapeHtml(state.studentName || "นักเรียน")}${state.studentRoom ? ` <span style="font-size:0.65em;font-weight:500;opacity:0.9">(${escapeHtml(state.studentRoom)} เลขที่ ${escapeHtml(state.studentNumber)})</span>` : ""} 👋<br/>${COURSE.title}</h1>
           <p class="hero-desc">${COURSE.subtitle}</p>
           <div class="hero-cta-row">
             <button class="btn-amber btn-lg" id="continueStudyBtn">
@@ -980,7 +1143,7 @@
       timeSpentSec: spent
     });
     if (state.examHistory.length > 10) state.examHistory.length = 10;
-    saveState();
+    saveState({ immediateSync: true });
     render();
   }
 
@@ -1347,6 +1510,330 @@
   }
 
   // ==========================================================================
+  // VIEW 5: TEACHER DASHBOARD (รหัสเข้าดูครูผู้สอน)
+  // ==========================================================================
+  function getMergedTeacherStudents() {
+    const map = new Map();
+    loadLocalRegistry().forEach((rec) => {
+      if (rec && rec.studentKey) map.set(rec.studentKey, { ...rec, source: "เครื่องนี้" });
+    });
+    if (Array.isArray(ui.teacherCloudRecords)) {
+      ui.teacherCloudRecords.forEach((rec) => {
+        if (!rec || !rec.studentKey) return;
+        const prev = map.get(rec.studentKey);
+        if (!prev || String(rec.lastActiveAt || "") >= String(prev.lastActiveAt || "")) {
+          map.set(rec.studentKey, { ...rec, source: "ออนไลน์ (Sheets)" });
+        }
+      });
+    }
+    return Array.from(map.values());
+  }
+
+  async function fetchCloudStudents() {
+    const url = getSyncUrl();
+    if (!url) {
+      ui.teacherCloudRecords = null;
+      ui.teacherCloudError = "";
+      return;
+    }
+    ui.teacherLoading = true;
+    ui.teacherCloudError = "";
+    render();
+    try {
+      const sep = url.includes("?") ? "&" : "?";
+      const res = await fetch(`${url}${sep}key=${encodeURIComponent(ui.teacherPasscodeSession || "08122546")}`);
+      const data = await res.json();
+      if (data && data.ok && Array.isArray(data.students)) {
+        ui.teacherCloudRecords = data.students;
+      } else {
+        ui.teacherCloudError = data?.error || "ไม่สามารถอ่านข้อมูลจาก Google Sheets ได้";
+      }
+    } catch {
+      ui.teacherCloudError = "เชื่อมต่อ Google Apps Script ไม่สำเร็จ (ตรวจสอบว่า Deploy เป็น Web app แบบ Anyone แล้ว)";
+    } finally {
+      ui.teacherLoading = false;
+      render();
+    }
+  }
+
+  function exportStudentsCsv(rows) {
+    const header = ["ห้อง", "เลขที่", "ชื่อ-นามสกุล", "เรียนจบ(ข้อ/30)", "ฝึกตอบถูก", "คะแนนสอบสูงสุด(/100)", "คะแนนสอบล่าสุด", "จำนวนครั้งที่สอบ", "เข้าเรียนครั้งแรก", "ใช้งานล่าสุด"];
+    const csvLines = [header.join(",")];
+    const fmtDate = (iso) => (iso ? new Date(iso).toLocaleString("th-TH", { dateStyle: "short", timeStyle: "short" }) : "-");
+    const escCsv = (val) => `"${String(val ?? "").replace(/"/g, '""')}"`;
+
+    rows.forEach((s) => {
+      csvLines.push(
+        [
+          escCsv(s.room),
+          escCsv(s.number),
+          escCsv(s.name),
+          escCsv(s.completedCount ?? 0),
+          escCsv(s.practiceCorrect ?? 0),
+          escCsv(s.bestScore !== null && s.bestScore !== undefined ? s.bestScore : "-"),
+          escCsv(s.latestScore !== null && s.latestScore !== undefined ? s.latestScore : "-"),
+          escCsv(s.examCount ?? 0),
+          escCsv(fmtDate(s.firstLoginAt)),
+          escCsv(fmtDate(s.lastActiveAt))
+        ].join(",")
+      );
+    });
+
+    const blob = new Blob(["\uFEFF" + csvLines.join("\r\n")], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `student-report-pretest1-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+    showToast("📥 ดาวน์โหลดไฟล์รายชื่อและคะแนน (.csv) เรียบร้อย");
+  }
+
+  function renderTeacherView(root) {
+    if (!ui.teacherUnlocked) {
+      openTeacherAuthModal();
+      setView("dashboard");
+      return;
+    }
+
+    const allStudents = getMergedTeacherStudents();
+    const rooms = Array.from(new Set(allStudents.map((s) => s.room).filter(Boolean))).sort((a, b) =>
+      a.localeCompare(b, "th", { numeric: true })
+    );
+
+    const searchLower = ui.teacherSearch.trim().toLowerCase();
+    let filtered = allStudents.filter((s) => {
+      if (ui.teacherRoomFilter !== "all" && s.room !== ui.teacherRoomFilter) return false;
+      if (searchLower) {
+        const hay = `${s.name} ${s.room} ${s.number}`.toLowerCase();
+        if (!hay.includes(searchLower)) return false;
+      }
+      return true;
+    });
+
+    filtered.sort((a, b) => {
+      if (ui.teacherSort === "recent") return String(b.lastActiveAt || "").localeCompare(String(a.lastActiveAt || ""));
+      if (ui.teacherSort === "score") return (b.bestScore ?? -1) - (a.bestScore ?? -1);
+      if (ui.teacherSort === "completed") return (b.completedCount ?? 0) - (a.completedCount ?? 0);
+      const rCmp = String(a.room || "").localeCompare(String(b.room || ""), "th", { numeric: true });
+      if (rCmp !== 0) return rCmp;
+      return (Number(a.number) || 0) - (Number(b.number) || 0);
+    });
+
+    const totalStudents = allStudents.length;
+    const avgCompleted = totalStudents
+      ? (allStudents.reduce((sum, s) => sum + (Number(s.completedCount) || 0), 0) / totalStudents).toFixed(1)
+      : "0.0";
+    const scoredStudents = allStudents.filter((s) => s.bestScore !== null && s.bestScore !== undefined);
+    const avgScore = scoredStudents.length
+      ? (scoredStudents.reduce((sum, s) => sum + Number(s.bestScore), 0) / scoredStudents.length).toFixed(1)
+      : "—";
+
+    const currentSyncUrl = getSyncUrl();
+    const fmtDate = (iso) =>
+      iso ? new Date(iso).toLocaleString("th-TH", { dateStyle: "short", timeStyle: "short" }) : "—";
+
+    const rowsHtml = filtered.length
+      ? filtered
+          .map((s) => {
+            const pct = Math.round(((Number(s.completedCount) || 0) / 30) * 100);
+            return `
+              <tr>
+                <td><span class="badge badge-teal">${escapeHtml(s.room || "-")}</span></td>
+                <td><strong>${escapeHtml(s.number || "-")}</strong></td>
+                <td><strong>${escapeHtml(s.name || "-")}</strong></td>
+                <td>
+                  <div style="display:flex;align-items:center;gap:8px;min-width:130px">
+                    <div class="progress-bar-track" style="flex:1"><div class="progress-bar-fill" style="width:${pct}%"></div></div>
+                    <span style="font-size:0.84rem;font-weight:600">${s.completedCount || 0}/30</span>
+                  </div>
+                </td>
+                <td>${s.practiceCorrect || 0} ข้อ</td>
+                <td>${s.bestScore !== null && s.bestScore !== undefined ? `<span class="badge ${s.bestScore >= 60 ? "badge-green" : "badge-amber"}">${s.bestScore}/100</span>` : "<span style='color:var(--ink-muted)'>ยังไม่สอบ</span>"}</td>
+                <td>${s.examCount || 0} ครั้ง</td>
+                <td style="font-size:0.84rem;color:var(--ink-secondary)">${fmtDate(s.lastActiveAt)}</td>
+              </tr>
+            `;
+          })
+          .join("")
+      : `<tr><td colspan="8" style="text-align:center;padding:28px;color:var(--ink-muted)">ยังไม่มีข้อมูลนักเรียนที่ตรงกับเงื่อนไข</td></tr>`;
+
+    root.innerHTML = `
+      <section class="teacher-hero">
+        <div>
+          <span class="badge" style="background:rgba(255,255,255,0.16);color:#fde68a;margin-bottom:8px">
+            ${currentSyncUrl ? "🟢 เชื่อมต่อ Google Sheets ซิงก์ข้ามเครื่องแล้ว" : "🟡 โหมดบันทึกข้อมูลในเครื่องนี้ (ตั้งค่า Google Sheets ด้านล่างเพื่อรวมทุกเครื่อง)"}
+          </span>
+          <h1>👨‍🏫 ระบบติดตามการเข้าเรียน — สำหรับครูผู้สอน</h1>
+          <p>ตรวจสอบรายชื่อนักเรียน ห้อง ม.6/... เลขที่ ความคืบหน้าการดูวิดีโอเฉลย และคะแนนจำลองสอบ</p>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button class="btn-light btn-sm" id="teacherRefreshBtn">${ui.teacherLoading ? "⏳ กำลังโหลด..." : "🔄 รีเฟรชข้อมูล"}</button>
+          <button class="btn-amber btn-sm" id="teacherExportCsvBtn">📥 ส่งออก Excel (.csv)</button>
+          <button class="btn-light btn-sm" id="teacherExitBtn">🔒 ออกจากโหมดครู</button>
+        </div>
+      </section>
+
+      <section class="teacher-kpi-grid">
+        <div class="teacher-kpi-card">
+          <span>นักเรียนที่เข้าใช้งานทั้งหมด</span>
+          <strong>${totalStudents} คน</strong>
+        </div>
+        <div class="teacher-kpi-card">
+          <span>จำนวนห้องเรียนที่เข้าใช้งาน</span>
+          <strong>${rooms.length} ห้อง</strong>
+        </div>
+        <div class="teacher-kpi-card">
+          <span>ความคืบหน้าการเรียนเฉลี่ย</span>
+          <strong>${avgCompleted} / 30 ข้อ</strong>
+        </div>
+        <div class="teacher-kpi-card">
+          <span>คะแนนจำลองสอบเฉลี่ย</span>
+          <strong>${avgScore}${avgScore !== "—" ? " / 100" : ""}</strong>
+        </div>
+      </section>
+
+      ${ui.teacherCloudError ? `<div class="feedback-banner wrong" style="margin-bottom:16px"><span>⚠️</span><div>${escapeHtml(ui.teacherCloudError)}</div></div>` : ""}
+
+      <section class="card" style="padding:20px">
+        <div class="teacher-toolbar">
+          <div class="teacher-filters">
+            <select id="teacherRoomSelect" class="select-input">
+              <option value="all" ${ui.teacherRoomFilter === "all" ? "selected" : ""}>ทุกห้องเรียน (${totalStudents} คน)</option>
+              ${rooms
+                .map((r) => {
+                  const cnt = allStudents.filter((s) => s.room === r).length;
+                  return `<option value="${escapeAttr(r)}" ${ui.teacherRoomFilter === r ? "selected" : ""}>${escapeHtml(r)} (${cnt} คน)</option>`;
+                })
+                .join("")}
+            </select>
+
+            <select id="teacherSortSelect" class="select-input">
+              <option value="room_number" ${ui.teacherSort === "room_number" ? "selected" : ""}>เรียงตาม ห้อง / เลขที่</option>
+              <option value="recent" ${ui.teacherSort === "recent" ? "selected" : ""}>เรียงตาม เวลาเข้าล่าสุด</option>
+              <option value="score" ${ui.teacherSort === "score" ? "selected" : ""}>เรียงตาม คะแนนสูงสุด</option>
+              <option value="completed" ${ui.teacherSort === "completed" ? "selected" : ""}>เรียงตาม จำนวนข้อที่เรียนจบ</option>
+            </select>
+          </div>
+
+          <div class="search-box">
+            <span class="search-icon">🔍</span>
+            <input type="search" id="teacherSearchInput" placeholder="ค้นหาชื่อ ห้อง หรือเลขที่..." value="${escapeAttr(ui.teacherSearch)}" />
+          </div>
+        </div>
+
+        <div class="review-table-wrap">
+          <table class="review-table">
+            <thead>
+              <tr>
+                <th>ห้อง</th>
+                <th>เลขที่</th>
+                <th>ชื่อ–นามสกุล</th>
+                <th>เรียนจบแล้ว</th>
+                <th>ฝึกตอบถูก</th>
+                <th>คะแนนสอบสูงสุด</th>
+                <th>สอบแล้ว</th>
+                <th>เข้าใช้งานล่าสุด</th>
+              </tr>
+            </thead>
+            <tbody>${rowsHtml}</tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="card sync-setup-card">
+        <h3>☁️ ตั้งค่ารวมรายชื่อนักเรียนจากทุกมือถือ/iPad อัตโนมัติ (Google Sheets)</h3>
+        <p style="margin:0;font-size:0.88rem;color:var(--ink-secondary)">
+          เนื่องจากเว็บอยู่บน GitHub Pages หากต้องการให้รายชื่อและคะแนนจากเครื่องของนักเรียนทุกคนมารวมกันที่หน้านี้แบบเรียลไทม์ ให้นำไฟล์ <code>google-apps-script/Code.gs</code> ไป Deploy บน Google Sheets แล้ววาง Web App URL ด้านล่าง (หรือนำ URL ไปใส่ในไฟล์ <code>data/config.js</code> เพื่อให้ทุกเครื่องส่งข้อมูลอัตโนมัติ)
+        </p>
+        <div class="sync-url-row">
+          <input type="url" id="teacherSyncUrlInput" class="text-input" placeholder="https://script.google.com/macros/s/....../exec" value="${escapeAttr(currentSyncUrl)}" />
+          <button class="btn-primary btn-sm" id="saveSyncUrlBtn">บันทึกและดึงข้อมูล</button>
+          ${currentSyncUrl ? `<button class="btn-ghost btn-sm" id="clearSyncUrlBtn">ล้างลิงก์</button>` : ""}
+        </div>
+        <details class="code-details">
+          <summary>📋 ดูขั้นตอนและคัดลอกโค้ด Google Apps Script (ใช้เวลา 1 นาที)</summary>
+          <p style="font-size:0.84rem;color:var(--ink-secondary);margin:8px 0 4px">
+            1. เปิด Google Sheets สร้างชีตใหม่ → เมนู <strong>ส่วนขยาย (Extensions) › Apps Script</strong><br/>
+            2. วางโค้ดจากไฟล์ <code>google-apps-script/Code.gs</code> ในโปรเจกต์ → กด <strong>ทำให้ใช้งานได้ (Deploy) › เว็บแอป (Web app)</strong> โดยตั้ง <em>ผู้ที่มีสิทธิ์เข้าถึง = ทุกคน (Anyone)</em><br/>
+            3. คัดลอก <strong>Web app URL</strong> มาใส่ในช่องด้านบน หรือแจ้งผู้ดูแลเพื่อใส่ลงใน <code>data/config.js</code>
+          </p>
+        </details>
+      </section>
+    `;
+
+    root.querySelector("#teacherRefreshBtn")?.addEventListener("click", () => {
+      if (getSyncUrl()) fetchCloudStudents();
+      else {
+        showToast("อัปเดตข้อมูลล่าสุดจากเครื่องนี้แล้ว");
+        render();
+      }
+    });
+    root.querySelector("#teacherExportCsvBtn")?.addEventListener("click", () => exportStudentsCsv(filtered));
+    root.querySelector("#teacherExitBtn")?.addEventListener("click", () => {
+      ui.teacherUnlocked = false;
+      sessionStorage.removeItem(TEACHER_SESSION_KEY);
+      sessionStorage.removeItem(TEACHER_SESSION_KEY + "_code");
+      setView("dashboard");
+      showToast("ออกจากโหมดครูแล้ว");
+    });
+    root.querySelector("#teacherRoomSelect")?.addEventListener("change", (e) => {
+      ui.teacherRoomFilter = e.target.value;
+      render();
+    });
+    root.querySelector("#teacherSortSelect")?.addEventListener("change", (e) => {
+      ui.teacherSort = e.target.value;
+      render();
+    });
+    const tSearch = root.querySelector("#teacherSearchInput");
+    if (tSearch) {
+      tSearch.addEventListener("input", (e) => {
+        ui.teacherSearch = e.target.value;
+        render();
+        const fresh = document.getElementById("teacherSearchInput");
+        if (fresh) {
+          fresh.focus();
+          fresh.setSelectionRange(fresh.value.length, fresh.value.length);
+        }
+      });
+    }
+    root.querySelector("#saveSyncUrlBtn")?.addEventListener("click", () => {
+      const val = document.getElementById("teacherSyncUrlInput")?.value.trim() || "";
+      if (val && !val.startsWith("https://")) {
+        showToast("กรุณากรอก URL ที่ขึ้นต้นด้วย https://");
+        return;
+      }
+      localStorage.setItem(SYNC_URL_KEY, val);
+      showToast(val ? "บันทึก URL เชื่อมต่อแล้ว กำลังดึงข้อมูล..." : "ล้าง URL แล้ว");
+      if (val) fetchCloudStudents();
+      else render();
+    });
+    root.querySelector("#clearSyncUrlBtn")?.addEventListener("click", () => {
+      localStorage.removeItem(SYNC_URL_KEY);
+      ui.teacherCloudRecords = null;
+      ui.teacherCloudError = "";
+      showToast("ยกเลิกการเชื่อมต่อ Cloud Sync ในเครื่องนี้แล้ว");
+      render();
+    });
+  }
+
+  function openTeacherAuthModal() {
+    if (ui.teacherUnlocked) {
+      setView("teacher");
+      if (getSyncUrl()) fetchCloudStudents();
+      return;
+    }
+    const modal = document.getElementById("teacherAuthModal");
+    const input = document.getElementById("teacherPasscodeInput");
+    const errEl = document.getElementById("teacherAuthError");
+    if (!modal) return;
+    if (input) input.value = "";
+    if (errEl) errEl.hidden = true;
+    modal.hidden = false;
+    setTimeout(() => input?.focus(), 60);
+  }
+
+  // ==========================================================================
   // MODALS (Constants, Lightbox, Student Profile)
   // ==========================================================================
   function openConstantsModal() {
@@ -1389,14 +1876,19 @@
   function openProfileModal() {
     const modal = document.getElementById("profileModal");
     const input = document.getElementById("studentNameInput");
+    const roomInput = document.getElementById("studentRoomInput");
+    const numInput = document.getElementById("studentNumberInput");
     const summary = document.getElementById("profileSummary");
     if (!modal) return;
     if (input) input.value = state.studentName || "";
+    if (roomInput) roomInput.value = extractRoomSuffix(state.studentRoom);
+    if (numInput) numInput.value = state.studentNumber || "";
     const done = Object.values(state.completed).filter(Boolean).length;
     const notesCount = Object.values(state.notes).filter((v) => v && v.trim()).length;
     const bmCount = Object.values(state.bookmarks).filter(Boolean).length;
     if (summary) {
       summary.innerHTML = `
+        <div>👤 นักเรียน: <strong>${escapeHtml(state.studentName || "-")}</strong> (${escapeHtml(state.studentRoom || "-")} เลขที่ ${escapeHtml(state.studentNumber || "-")})</div>
         <div>✅ เรียนจบแล้ว: <strong>${done} / 30 ข้อ</strong></div>
         <div>🔖 คั่นหน้าไว้ทบทวน: <strong>${bmCount} ข้อ</strong></div>
         <div>📝 โน้ตส่วนตัวที่จดไว้: <strong>${notesCount} ข้อ</strong></div>
@@ -1429,8 +1921,10 @@
     const root = document.getElementById("appMain");
     if (!root) return;
     updateStudentBadge();
+    syncLoginGateVisibility();
 
-    if (ui.view === "dashboard") renderDashboard(root);
+    if (ui.view === "teacher") renderTeacherView(root);
+    else if (ui.view === "dashboard") renderDashboard(root);
     else if (ui.view === "lesson") renderLessonStudio(root);
     else if (ui.view === "exam") renderExamView(root);
     else if (ui.view === "pdf") renderPdfView(root);
@@ -1444,7 +1938,75 @@
     });
     document.getElementById("brandHomeBtn")?.addEventListener("click", () => setView("dashboard"));
     document.getElementById("openConstantsBtn")?.addEventListener("click", openConstantsModal);
-    document.getElementById("studentProfileBtn")?.addEventListener("click", openProfileModal);
+    document.getElementById("openTeacherBtn")?.addEventListener("click", openTeacherAuthModal);
+    document.getElementById("loginGateTeacherBtn")?.addEventListener("click", openTeacherAuthModal);
+    document.getElementById("studentProfileBtn")?.addEventListener("click", () => {
+      if (!state.checkedIn) {
+        syncLoginGateVisibility();
+      } else {
+        openProfileModal();
+      }
+    });
+
+    // Student Check-In Form submit
+    document.getElementById("studentCheckinForm")?.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const name = document.getElementById("checkinName")?.value.trim() || "";
+      const roomRaw = document.getElementById("checkinRoom")?.value.trim() || "";
+      const numRaw = document.getElementById("checkinNumber")?.value.trim() || "";
+      const errEl = document.getElementById("checkinError");
+
+      if (!name || !roomRaw || !numRaw) {
+        if (errEl) {
+          errEl.textContent = "กรุณากรอก ชื่อ–นามสกุล ห้องเรียน ม.6/... และเลขที่ ให้ครบถ้วน";
+          errEl.hidden = false;
+        }
+        return;
+      }
+
+      const room = normalizeRoom(roomRaw);
+      const newKey = makeStudentKey(room, numRaw, name);
+      const prevKey =
+        state.studentName && state.studentRoom && state.studentNumber
+          ? makeStudentKey(state.studentRoom, state.studentNumber, state.studentName)
+          : "";
+
+      // If switching to a different student on the same device, start clean progress for the new student
+      if (prevKey && prevKey !== newKey) {
+        state = defaultState();
+      }
+
+      state.checkedIn = true;
+      state.studentName = name;
+      state.studentRoom = room;
+      state.studentNumber = String(Number(numRaw) || numRaw);
+      if (!state.firstLoginAt) state.firstLoginAt = new Date().toISOString();
+      if (errEl) errEl.hidden = true;
+
+      saveState({ immediateSync: true });
+      showToast(`ยินดีต้อนรับ ${name} (${room} เลขที่ ${state.studentNumber})`);
+      render();
+    });
+
+    // Teacher Passcode Form submit
+    document.getElementById("teacherAuthForm")?.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const code = document.getElementById("teacherPasscodeInput")?.value.trim() || "";
+      const errEl = document.getElementById("teacherAuthError");
+      if (fnv1aHash(code) === APP_CONFIG.teacherCodeHash) {
+        ui.teacherUnlocked = true;
+        ui.teacherPasscodeSession = code;
+        sessionStorage.setItem(TEACHER_SESSION_KEY, "1");
+        sessionStorage.setItem(TEACHER_SESSION_KEY + "_code", code);
+        if (errEl) errEl.hidden = true;
+        closeModal("teacherAuthModal");
+        setView("teacher");
+        if (getSyncUrl()) fetchCloudStudents();
+        showToast("👨‍🏫 เข้าสู่โหมดครูผู้สอนเรียบร้อย");
+      } else {
+        if (errEl) errEl.hidden = false;
+      }
+    });
 
     // Close modal handlers
     document.querySelectorAll("[data-close-modal]").forEach((btn) => {
@@ -1464,14 +2026,40 @@
       updateLightboxZoom(0);
     });
 
-    // Profile save / export / import / reset
+    // Profile save / switch / export / import / reset
     document.getElementById("saveStudentNameBtn")?.addEventListener("click", () => {
-      const val = document.getElementById("studentNameInput")?.value.trim() || "นักเรียน";
+      const val = document.getElementById("studentNameInput")?.value.trim() || "";
+      const roomRaw = document.getElementById("studentRoomInput")?.value.trim() || "";
+      const numRaw = document.getElementById("studentNumberInput")?.value.trim() || "";
+      if (!val || !roomRaw || !numRaw) {
+        showToast("กรุณากรอก ชื่อ ห้อง และเลขที่ ให้ครบถ้วน");
+        return;
+      }
       state.studentName = val;
-      saveState();
+      state.studentRoom = normalizeRoom(roomRaw);
+      state.studentNumber = String(Number(numRaw) || numRaw);
+      state.checkedIn = true;
+      saveState({ immediateSync: true });
       updateStudentBadge();
       closeModal("profileModal");
-      showToast(`บันทึกชื่อ "${val}" แล้ว`);
+      showToast(`บันทึกข้อมูล ${val} (${state.studentRoom} เลขที่ ${state.studentNumber}) แล้ว`);
+      render();
+    });
+
+    document.getElementById("switchStudentBtn")?.addEventListener("click", () => {
+      state.checkedIn = false;
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch {
+        // Ignore
+      }
+      closeModal("profileModal");
+      const nEl = document.getElementById("checkinName");
+      const rEl = document.getElementById("checkinRoom");
+      const numEl = document.getElementById("checkinNumber");
+      if (nEl) nEl.value = "";
+      if (rEl) rEl.value = "";
+      if (numEl) numEl.value = "";
       render();
     });
 
