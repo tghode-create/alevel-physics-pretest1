@@ -62,9 +62,13 @@
           <span aria-hidden="true">📐</span>
           <span class="hide-sm">ค่าคงตัว & สูตร</span>
         </button>
-        <button class="student-pill" id="studentProfileBtn" title="ตั้งชื่อนักเรียนและจัดการข้อมูลการเรียน">
+        <button class="btn-ghost btn-sm" id="openTeacherBtn" title="เข้าสู่ระบบสำหรับครูผู้สอน">
+          <span aria-hidden="true">👨‍🏫</span>
+          <span class="hide-sm">สำหรับครู</span>
+        </button>
+        <button class="student-pill" id="studentProfileBtn" title="ข้อมูลนักเรียนและจัดการการเข้าใช้งาน">
           <span class="student-avatar" id="studentAvatar">น</span>
-          <span class="student-name hide-md" id="studentNameLabel">นักเรียน</span>
+          <span class="student-name hide-md" id="studentNameLabel">ลงชื่อเข้าเรียน</span>
         </button>
       </div>
     </div>
@@ -150,22 +154,106 @@
         <button class="modal-close" data-close-modal="profileModal" aria-label="ปิด">&times;</button>
       </div>
       <div class="modal-body">
-        <label class="field-label" for="studentNameInput">ชื่อเล่น / ชื่อนักเรียน</label>
-        <div class="input-row">
-          <input type="text" id="studentNameInput" class="text-input" placeholder="เช่น น้องมิน, ปอนด์ ม.6..." maxlength="40" />
-          <button class="btn-primary" id="saveStudentNameBtn">บันทึก</button>
+        <label class="field-label" for="studentNameInput">ชื่อ–นามสกุล</label>
+        <input type="text" id="studentNameInput" class="text-input" style="width:100%;margin-bottom:10px" placeholder="เช่น นายสมชาย ใจดี" maxlength="60" />
+
+        <div class="form-two-col" style="margin-bottom:12px">
+          <div>
+            <label class="field-label" for="studentRoomInput">ห้องเรียน</label>
+            <div class="room-prefix-input">
+              <span class="room-prefix">ม.6/</span>
+              <input type="text" id="studentRoomInput" inputmode="numeric" placeholder="1" maxlength="6" />
+            </div>
+          </div>
+          <div>
+            <label class="field-label" for="studentNumberInput">เลขที่</label>
+            <input type="number" id="studentNumberInput" class="text-input" style="width:100%" placeholder="เช่น 12" min="1" max="99" />
+          </div>
         </div>
+
+        <button class="btn-primary" id="saveStudentNameBtn" style="width:100%;margin-bottom:14px">💾 บันทึกข้อมูลนักเรียน</button>
 
         <div class="profile-summary" id="profileSummary"></div>
 
         <div class="profile-actions">
+          <button class="btn-secondary btn-sm" id="switchStudentBtn">🔄 สลับนักเรียน / ลงชื่อใหม่</button>
           <button class="btn-secondary btn-sm" id="exportProgressBtn">💾 สำรองข้อมูลการเรียน (.json)</button>
           <label class="btn-secondary btn-sm file-btn">
             📂 นำเข้าข้อมูลเดิม
             <input type="file" id="importProgressInput" accept=".json" hidden />
           </label>
-          <button class="btn-danger-outline btn-sm" id="resetProgressBtn">🗑️ ล้างประวัติการเรียนทั้งหมด</button>
+          <button class="btn-danger-outline btn-sm" id="resetProgressBtn">🗑️ ล้างประวัติการเรียนของฉัน</button>
         </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Teacher Passcode Gate -->
+  <div class="modal-backdrop" id="teacherAuthModal" hidden>
+    <div class="modal-dialog modal-sm" role="dialog" aria-modal="true" aria-labelledby="teacherAuthTitle">
+      <div class="modal-header">
+        <div>
+          <h2 id="teacherAuthTitle">👨‍🏫 เข้าสู่ระบบสำหรับครูผู้สอน</h2>
+          <p class="modal-subtitle">กรอกรหัสผ่านครูเพื่อดูรายชื่อนักเรียนและความคืบหน้าการเรียน</p>
+        </div>
+        <button class="modal-close" data-close-modal="teacherAuthModal" aria-label="ปิด">&times;</button>
+      </div>
+      <div class="modal-body">
+        <form id="teacherAuthForm">
+          <label class="field-label" for="teacherPasscodeInput">รหัสผ่านครู</label>
+          <input type="password" inputmode="numeric" id="teacherPasscodeInput" class="text-input" style="width:100%;margin-bottom:10px;letter-spacing:0.15em;font-family:var(--font-mono)" placeholder="กรอกรหัสผ่านครู..." autocomplete="off" required />
+          <div id="teacherAuthError" class="form-error-msg" hidden>รหัสผ่านไม่ถูกต้อง กรุณาลองใหม่อีกครั้ง</div>
+          <button type="submit" class="btn-primary" style="width:100%;margin-top:6px">เข้าดูข้อมูลนักเรียน</button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Fullscreen Overlay: Student Check-In Gate -->
+  <div class="login-gate-backdrop" id="studentLoginGate" hidden>
+    <div class="login-gate-card" role="dialog" aria-modal="true" aria-labelledby="loginGateTitle">
+      <div class="login-gate-header">
+        <div class="login-gate-seal" aria-hidden="true">
+          <svg viewBox="0 0 48 48" width="52" height="52">
+            <circle cx="24" cy="24" r="21" fill="var(--bg-teal-soft)" stroke="var(--teal)" stroke-width="2"/>
+            <ellipse cx="24" cy="24" rx="14" ry="6" fill="none" stroke="var(--teal)" stroke-width="1.7" transform="rotate(30 24 24)"/>
+            <ellipse cx="24" cy="24" rx="14" ry="6" fill="none" stroke="var(--teal)" stroke-width="1.7" transform="rotate(-30 24 24)"/>
+            <ellipse cx="24" cy="24" rx="14" ry="6" fill="none" stroke="var(--amber)" stroke-width="1.7" transform="rotate(90 24 24)"/>
+            <circle cx="24" cy="24" r="3" fill="var(--amber)"/>
+          </svg>
+        </div>
+        <span class="badge badge-teal">ห้องเรียนฟิสิกส์ออนไลน์ • A-Level Pretest ชุดที่ 1</span>
+        <h1 id="loginGateTitle">ลงชื่อเข้าใช้งานก่อนเข้าเรียน</h1>
+        <p>กรุณากรอก ชื่อ–นามสกุล ห้องเรียน และเลขที่ เพื่อบันทึกประวัติการเข้าเรียนและคะแนนสอบของคุณ</p>
+      </div>
+
+      <form id="studentCheckinForm" class="login-gate-form">
+        <div class="form-group">
+          <label class="field-label" for="checkinName">ชื่อ–นามสกุล <span class="req-star">*</span></label>
+          <input type="text" id="checkinName" class="text-input" placeholder="เช่น นายสมชาย ใจดี หรือ น.ส.พิมพ์ชนก..." maxlength="60" required />
+        </div>
+
+        <div class="form-two-col">
+          <div class="form-group">
+            <label class="field-label" for="checkinRoom">ห้องเรียน <span class="req-star">*</span></label>
+            <div class="room-prefix-input">
+              <span class="room-prefix">ม.6/</span>
+              <input type="text" id="checkinRoom" inputmode="numeric" placeholder="เช่น 1" maxlength="6" required />
+            </div>
+          </div>
+          <div class="form-group">
+            <label class="field-label" for="checkinNumber">เลขที่ <span class="req-star">*</span></label>
+            <input type="number" id="checkinNumber" class="text-input" placeholder="เช่น 15" min="1" max="99" required />
+          </div>
+        </div>
+
+        <div id="checkinError" class="form-error-msg" hidden></div>
+
+        <button type="submit" class="btn-primary btn-lg" style="width:100%">🚀 เข้าสู่ห้องเรียนออนไลน์</button>
+      </form>
+
+      <div class="login-gate-footer">
+        <button type="button" class="btn-ghost btn-sm" id="loginGateTeacherBtn">👨‍🏫 เข้าสู่ระบบสำหรับครูผู้สอน</button>
       </div>
     </div>
   </div>
@@ -174,6 +262,7 @@
   <div class="toast-container" id="toastContainer" aria-live="polite"></div>
 
   <!-- Course Data & App Logic (Works both over HTTP and directly via file://) -->
+  <script src="data/config.js"></script>
   <script src="data/diagrams.js"></script>
   <script src="data/pretest1.js"></script>
   <script src="app.js"></script>
